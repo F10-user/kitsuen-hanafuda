@@ -8,8 +8,8 @@
 //   'koikoi'     … 役ができたので、こいこいか上がりかを選ぶ
 //   'roundEnd'   … その月が終わった(リザルト)
 //   'gameEnd'    … 全部の月が終わった
-import { ALL_IDS, CARD } from './cards.js?v=20261125-1756';
-import { scoreCaptured, finalPoints, DEFAULT_SETTINGS } from './scoring.js?v=20261125-1756';
+import { ALL_IDS, CARD } from './cards.js?v=20261202-1847';
+import { scoreCaptured, finalPoints, DEFAULT_SETTINGS } from './scoring.js?v=20261202-1847';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -67,6 +67,17 @@ export function newGame(settings, dice, names = ['あなた', '相手'], icons =
     ready: [false, false],
     events: [],
   };
+}
+
+// 引き分け・手四・喰付きの月は数えない(親を決めたうえで、同じ月をもう一度やる)
+const REPLAY_REASONS = ['draw', 'teshi', 'kuttsuki'];
+export function replaysMonth(result) {
+  return !!result && REPLAY_REASONS.includes(result.reason);
+}
+
+// 数え終わった月の数(やり直しになった回と中断の印は除く)
+export function doneMonths(history) {
+  return (history || []).filter((h) => !h.aborted && !REPLAY_REASONS.includes(h.reason)).length;
 }
 
 function monthCounts(ids) {
@@ -229,10 +240,10 @@ function afterTurn(s, p) {
 function nextTurn(s, p) {
   s.pending = null;
   if (s.hands[0].length === 0 && s.hands[1].length === 0) {
-    // 引き分け: 点数なし、親はそのまま
+    // 引き分け: 点数なし、親はそのまま、同じ月をやり直す
     s.phase = 'roundEnd';
     s.result = { winner: null, reason: 'draw', base: 0, points: 0, mult: 1, notes: [], yaku: [], nextOya: s.oya };
-    s.history.push({ month: s.month, winner: null, points: 0, reason: 'draw', yaku: [] });
+    s.history.push({ month: s.month, winner: null, points: 0, reason: 'draw', yaku: [], replay: true });
     s.events.push({ type: 'roundEnd' });
     return s;
   }
@@ -264,7 +275,9 @@ function endRound(s, winner, { base, yaku, reason }) {
   s.phase = 'roundEnd';
   s.pending = null;
   s.result = { winner, reason, base, points: fp.points, mult: fp.mult, notes: fp.notes, yaku, nextOya: winner };
-  s.history.push({ month: s.month, winner, points: fp.points, reason, yaku: yaku.map((y) => `${y.name}${y.points}`) });
+  const h = { month: s.month, winner, points: fp.points, reason, yaku: yaku.map((y) => `${y.name}${y.points}`) };
+  if (replaysMonth(s.result)) h.replay = true; // 手四・喰付きは点は入るが月は進まない
+  s.history.push(h);
   s.events.push({ type: 'roundEnd' });
   return s;
 }
@@ -279,17 +292,18 @@ export function setReady(state, p) {
   return s;
 }
 
-// 次の月へ。最後の月なら gameEnd。
+// 次の月へ。最後の月なら gameEnd。引き分け・手四・喰付きのあとは同じ月をもう一度。
 export function nextRound(state, rand = Math.random) {
   if (state.quit) throw new Error('中断の返事を待っています');
   const s = clone(state);
-  if (s.month >= s.settings.months) {
+  const replay = replaysMonth(s.result);
+  if (!replay && s.month >= s.settings.months) {
     s.phase = 'gameEnd';
     s.seq += 1;
     s.events = [{ type: 'gameEnd' }];
     return s;
   }
-  s.month += 1;
+  if (!replay) s.month += 1;
   const nextOya = s.result ? s.result.nextOya : s.oya;
   s.oyaStreak = nextOya === s.oya ? (s.oyaStreak || 1) + 1 : 1;
   s.oya = nextOya;

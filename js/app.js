@@ -1,11 +1,11 @@
 // 画面と操作。タイトル → ログイン → メニュー → 対局 → リザルト。
-import { CARD, MONTH_PLANTS, TYPE_LABEL, cardImage, sortCards } from './cards.js?v=20261125-1756';
-import { YAKU_TABLE, RULE_NOTES, finalPoints, scoreCaptured, nearYaku } from './scoring.js?v=20261125-1756';
-import * as E from './engine.js?v=20261125-1756';
-import * as CPU from './cpu.js?v=20261125-1756';
-import * as S from './sound.js?v=20261125-1756';
-import * as O from './online.js?v=20261125-1756';
-import { VERSION } from './version.js?v=20261125-1756';
+import { CARD, MONTH_PLANTS, TYPE_LABEL, cardImage, sortCards } from './cards.js?v=20261202-1847';
+import { YAKU_TABLE, RULE_NOTES, finalPoints, scoreCaptured, nearYaku } from './scoring.js?v=20261202-1847';
+import * as E from './engine.js?v=20261202-1847';
+import * as CPU from './cpu.js?v=20261202-1847';
+import * as S from './sound.js?v=20261202-1847';
+import * as O from './online.js?v=20261202-1847';
+import { VERSION } from './version.js?v=20261202-1847';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -1365,9 +1365,9 @@ function onQuit() {
     return;
   }
   if (s.quit) { toast(s.quit.by === G.me ? '相手の返事を待っています' : '相手から中断の申請が来ています'); return; }
-  const done = s.history.length;
+  const done = E.doneMonths(s.history);
   confirmBox('中断を申請しますか？',
-    `相手が了承すると中断します。<br>${done ? `終わった${done}ヶ月分は戦績に残り、` : ''}途中の月は残りません。`,
+    `相手が了承すると中断します。<br>${done ? `終わった${done}ヶ月分は戦績に残り、` : s.history.length ? 'ここまでの点数は戦績に残り、' : ''}途中の月は残りません。`,
     '申請する', () => {
       showPhaseModal(G.state, { sound: false });
       act((st) => E.requestQuit(st, G.me), { type: 'quit' });
@@ -1376,10 +1376,10 @@ function onQuit() {
 
 function showQuitAsk(s) {
   const me = G.me;
-  const done = s.history.length;
+  const done = E.doneMonths(s.history);
   openOverlay(`<div class="modal">
     <h2>中断の申請</h2>
-    <p style="text-align:center;margin:0 0 6px;line-height:1.6">${esc(s.names[1 - me])}さんから中断が申請されています。了承しますか？<br><small style="color:var(--ink-soft)">${done ? `終わった${done}ヶ月分は戦績に残り、` : '終わった月がないので戦績には残らず、'}途中の月は残りません。</small></p>
+    <p style="text-align:center;margin:0 0 6px;line-height:1.6">${esc(s.names[1 - me])}さんから中断が申請されています。了承しますか？<br><small style="color:var(--ink-soft)">${done ? `終わった${done}ヶ月分は戦績に残り、` : s.history.length ? 'ここまでの点数は戦績に残り、' : '終わった月がないので戦績には残らず、'}途中の月は残りません。</small></p>
     <div class="choose-row">
       <button class="btn ghost" style="color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);font-size:17px" id="no">断って続ける</button>
       <button class="btn shu" style="font-size:17px" id="yes">了承する</button>
@@ -1391,14 +1391,15 @@ function showQuitAsk(s) {
 
 function showAborted(s) {
   const me = G.me;
-  const done = s.history.length;
+  const done = E.doneMonths(s.history);
+  const any = s.history.length > 0;
   openOverlay(`<div class="modal">
     <h2>中断しました</h2>
-    <p style="text-align:center;margin:0 0 8px;color:var(--ink-soft)">${G.spectator ? `${done}ヶ月目までで終わりました` : done ? `${done}ヶ月目までの結果を戦績に残しました` : '終わった月がないので、戦績には残りません'}</p>
+    <p style="text-align:center;margin:0 0 8px;color:var(--ink-soft)">${G.spectator ? `${done}ヶ月目までで終わりました` : done ? `${done}ヶ月目までの結果を戦績に残しました` : any ? 'ここまでの点数を戦績に残しました' : '終わった月がないので、戦績には残りません'}</p>
     <table class="score-table"><tr><th></th><th>${esc(s.names[me])}</th><th>${esc(s.names[1 - me])}</th></tr>
       <tr><td>合計</td><td><b style="font-size:22px">${s.scores[me]}</b></td><td><b style="font-size:22px">${s.scores[1 - me]}</b></td></tr></table>
     ${diffText(s)}
-    ${done ? `<div class="flow">${flowHTML(s.history, me, s.names)}</div>` : ''}
+    ${any ? `<div class="flow">${flowHTML(s.history, me, s.names)}</div>` : ''}
     <button class="btn shu" style="margin-top:14px" id="home">メニューへ</button>
   </div>`, { dismiss: false });
   $('#home').onclick = () => {
@@ -1502,7 +1503,8 @@ function diffText(s) {
 function showRoundResult(s) {
   const r = s.result;
   const me = G.me;
-  const last = s.month >= s.settings.months;
+  const replay = E.replaysMonth(r);
+  const last = !replay && s.month >= s.settings.months;
   let head;
   if (r.winner === null) head = '引き分け';
   else if (r.reason === 'teshi' || r.reason === 'kuttsuki') head = `${esc(s.names[r.winner])}の${r.yaku[0].name}`;
@@ -1511,14 +1513,15 @@ function showRoundResult(s) {
   openOverlay(`<div class="modal">
     <p style="text-align:center;margin:0 0 4px;color:var(--ink-soft)">${s.month}月 ${s.settings.months <= 12 ? MONTH_PLANTS[s.month] : ''} の結果</p>
     <h2>${head}</h2>
-    ${r.yaku.length ? `<ul class="yaku-list">${r.yaku.map((y) => `<li>${y.name}<b>${y.points}点</b></li>`).join('')}</ul>` : '<p style="text-align:center">点数は入りません。親はそのまま続けます。</p>'}
+    ${r.yaku.length ? `<ul class="yaku-list">${r.yaku.map((y) => `<li>${y.name}<b>${y.points}点</b></li>`).join('')}</ul>` : '<p style="text-align:center">点数は入りません。親はそのまま、同じ月をもう一度やります。</p>'}
+    ${replay && r.winner !== null ? '<p style="text-align:center;margin:4px 0 0;color:var(--ink-soft)">月は進まず、同じ月をもう一度やります。</p>' : ''}
     ${r.winner !== null ? `<div class="total-line"><span>${r.notes.length ? r.notes.join('・') : '得点'}</span><big>${r.winner === me ? '+' : ''}${r.winner === me ? r.points : r.points}点</big></div>` : ''}
     <table class="score-table" style="margin-top:8px"><tr><th></th><th>${esc(s.names[me])}</th><th>${esc(s.names[1 - me])}</th></tr>
       <tr><td>合計</td><td><b>${s.scores[me]}</b></td><td><b>${s.scores[1 - me]}</b></td></tr></table>
     ${diffText(s)}
     ${fieldMiniHTML(s)}
     ${lookRowHTML()}
-    <button class="btn shu" style="margin-top:14px" id="next" ${waiting ? 'disabled' : ''}>${G.spectator ? '二人が進めるのを待っています…' : waiting ? '相手を待っています…' : last ? '最終結果へ' : '次の月へ'}</button>
+    <button class="btn shu" style="margin-top:14px" id="next" ${waiting ? 'disabled' : ''}>${G.spectator ? '二人が進めるのを待っています…' : waiting ? '相手を待っています…' : last ? '最終結果へ' : replay ? `もう一度${s.month}月` : '次の月へ'}</button>
     ${last || G.spectator ? (G.spectator ? '<button class="text-btn" id="leave2">観戦をやめる</button>' : '') : '<button class="text-btn" id="quit2">ここで中断する</button>'}
   </div>`, { dismiss: false });
   const q2 = $('#quit2');
@@ -1630,7 +1633,7 @@ async function showHistory() {
       <div class="stat-grid"><div><b>${st.n}</b><span>対戦</span></div><div><b>${st.w}</b><span>勝ち</span></div><div><b>${st.l}</b><span>負け</span></div></div>
       <div class="stat-label">月ごと(1回戦ずつ)</div>
       <div class="stat-grid"><div><b>${mst.n}</b><span>月</span></div><div><b>${mst.w}</b><span>勝ち</span></div><div><b>${mst.l}</b><span>負け</span></div></div>
-      ${mst.d ? `<p class="stat-note">引き分けの月 ${mst.d}</p>` : ''}
+      ${mst.d ? `<p class="stat-note">引き分け ${mst.d}回</p>` : ''}
     </div>
     <div class="panel"><h3>相手ごと</h3>
       ${Object.keys(byOpp).length ? `<ul class="list">${Object.values(byOpp).map((o) => `<li><div class="line"><div><b>${esc(o.name)}</b><div class="sub">月ごと ${wlText(monthStatsOf(o.ms, uid))}</div></div><span>${wlText(o)} ・ ${sign(o.diff)}</span></div></li>`).join('')}</ul>` : '<p style="margin:0;color:var(--ink-soft)">まだ対戦がありません</p>'}
@@ -1640,7 +1643,7 @@ async function showHistory() {
         const me = m.player0 === uid ? 0 : 1;
         const diff = m.scores[me] - m.scores[1 - me];
         const ab = m.history.some((h) => h.aborted);
-        const played = m.history.filter((h) => !h.aborted).length;
+        const played = E.doneMonths(m.history);
         return `<li><div class="line" data-i="${i}" style="cursor:pointer"><div><b>${esc(m.names[1 - me])}</b><div class="sub">${whenText(m.finished_at)} ・ ${m.months}ヶ月戦${ab ? `(${played}ヶ月で中断)` : ''}</div><div class="sub">${m.scores[me]}対${m.scores[1 - me]} ・ 月ごと ${wlText(monthStatsOf([m], uid))}</div></div>${sign(diff)}</div><div class="flow" data-flow="${i}" hidden></div></li>`;
       }).join('')}</ul>` : '<p style="margin:0;color:var(--ink-soft)">まだ対戦がありません</p>'}
     </div>

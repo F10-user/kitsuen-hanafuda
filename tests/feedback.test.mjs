@@ -94,3 +94,22 @@ console.log('quit ok');
   assert.equal(E.nextRound({ ...aWins, settings: { ...aWins.settings, months: 2 } }).firstKoi ?? null, null);
   console.log('koikoi gaeshi ok');
 }
+
+// 引き分け・手四・喰付きの月は進まない(親は引き分けなら続投、手四・喰付きは取った人)
+{
+  const g = E.startRound(E.newGame({ months: 3 }, 2));
+  const oya = g.oya;
+  const drawEnd = { ...g, phase: 'roundEnd', month: 2, result: { winner: null, reason: 'draw', nextOya: oya } };
+  const a = E.nextRound(drawEnd);
+  assert.equal(a.month, 2); assert.equal(a.oya, oya);
+  const teshiEnd = { ...g, phase: 'roundEnd', month: 3, result: { winner: 1 - oya, reason: 'teshi', nextOya: 1 - oya } };
+  const b = E.nextRound(teshiEnd);
+  assert.notEqual(b.phase, 'gameEnd'); assert.equal(b.month, 3); assert.equal(b.oya, 1 - oya);
+  const c = E.nextRound({ ...teshiEnd, result: { ...teshiEnd.result, reason: 'kuttsuki' } });
+  assert.equal(c.month, 3);
+  // 普通の上がりは進む / 最後の月なら終わる
+  assert.equal(E.nextRound({ ...drawEnd, result: { winner: oya, reason: 'agari', nextOya: oya } }).month, 3);
+  assert.equal(E.nextRound({ ...teshiEnd, result: { winner: oya, reason: 'agari', nextOya: oya } }).phase, 'gameEnd');
+  assert.equal(E.doneMonths([{ reason: 'draw' }, { reason: 'agari' }, { reason: 'teshi' }, { aborted: true }]), 1);
+  console.log('replay month ok');
+}

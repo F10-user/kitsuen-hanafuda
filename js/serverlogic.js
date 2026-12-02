@@ -1,6 +1,6 @@
 // サーバー(Supabase Edge Function「game」)で使う処理。ブラウザでは読み込まない。
 // 本当の盤面はサーバーだけが持ち、プレイヤーには自分の手札だけ見える盤面を渡す。
-import * as E from './engine.js?v=20261125-1756';
+import * as E from './engine.js?v=20261202-1847';
 
 export const HIDDEN = '?';
 
@@ -112,7 +112,7 @@ export function effectsOf(prev, next) {
         names: next.names,
         months: next.settings.months,
         scores: next.scores,
-        history: [...next.history, { month: next.history.length + 1, aborted: true }],
+        history: [...next.history, { month: next.abortedPhase === 'roundEnd' && !E.replaysMonth(next.result) ? next.month + 1 : next.month, aborted: true }],
       };
     }
   }

@@ -96,7 +96,8 @@ for (let i = 0; i < 40; i += 1) {
   assert.equal(full.phase, 'gameEnd');
   assert.equal(matches.length, 1, '戦績はちょうど1件');
   assert.deepEqual(matches[0].scores, full.scores);
-  assert.equal(matches[0].history.length, 12);
+  assert.equal(E.doneMonths(matches[0].history), 12);
+  assert.equal(matches[0].history.filter((h) => !h.replay).length, 12);
   assert.equal(matches[0].room_id, full.gameId);
   // 再戦
   let s = applyAction(full, 0, 'rematch');

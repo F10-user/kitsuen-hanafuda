@@ -30,7 +30,7 @@ function game(bots) {
     if (s.events.some(e=>e.type==='koikoi')) koikois++;
     if (++steps > 5000) throw new Error('loop');
   }
-  return { scores: s.scores, koikois, draws, specials, hist: s.history.length };
+  return { scores: s.scores, koikois, draws, specials, hist: E.doneMonths(s.history), rounds: s.history.length, lastMonth: s.month };
 }
 let cw=0, rw=0, tot=[0,0], k=0, d=0, sp=0;
 for (let i=0;i<300;i++) {
@@ -38,7 +38,7 @@ for (let i=0;i<300;i++) {
   const cpuIdx = i%2 ? 0 : 1;
   tot[0]+=r.scores[cpuIdx]; tot[1]+=r.scores[1-cpuIdx]; k+=r.koikois; d+=r.draws; sp+=r.specials;
   if (r.scores[cpuIdx] > r.scores[1-cpuIdx]) cw++; else if (r.scores[cpuIdx] < r.scores[1-cpuIdx]) rw++;
-  assert.equal(r.hist, 12);
+  assert.equal(r.hist, 12); assert.equal(r.lastMonth, 12);
 }
 console.log({cpuWins:cw, randomWins:rw, avgCpu: tot[0]/300, avgRandom: tot[1]/300, koikoisPerGame: k/300, drawsPerGame: d/300, specialsPerGame: sp/300});
 // CPU vs CPU
